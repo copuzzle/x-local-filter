@@ -1,0 +1,87 @@
+import { minimumPerClass, score, train } from './classifier.js';
+
+let worker;
+const cache = new Map();
+
+function embed(texts) {
+  worker ??= new Worker('embedding.js', { type: 'module' });
+  return new Promise((resolve, reject) => {
+    worker.onmessage = ({ data }) => {
+      if (data.error) reject(new Error(data.error));
+      else resolve(data.vectors);
+    };
+    worker.onerror = event => {
+      worker.terminate();
+      worker = undefined;
+      reject(new Error(event.message || '无法启动本地推理'));
+    };
+    worker.postMessage(texts);
+  });
+}
+
+async function vectorsFor(posts) {
+  const missing = posts.filter(post => cache.get(post.id)?.text !== post.text);
+  if (missing.length) {
+    const vectors = await embed(missing.map(post => post.text));
+    missing.forEach(({ id, text }, index) => {
+      cache.delete(id);
+      cache.set(id, { text, vector: vectors[index] });
+    });
+  }
+  const vectors = posts.map(({ id }) => cache.get(id).vector);
+  while (cache.size > 200) cache.delete(cache.keys().next().value);
+  return vectors;
+}
+
+function status({ labels, model }) {
+  const entries = Object.values(labels);
+  const fewer = entries.filter(sample => sample.label === 1).length;
+  return { fewer, keep: entries.length - fewer, ready: !!model, minimumPerClass };
+}
+
+function update(labels) {
+  const nextState = { labels, model: train(Object.values(labels)) };
+  return { nextState, result: status(nextState) };
+}
+
+async function handle(message) {
+  const state = message.state ?? { labels: {}, model: null };
+  if (message.action === 'status') return { result: status(state) };
+  if (message.action === 'reset') {
+    cache.clear();
+    return update({});
+  }
+  if (message.action === 'label') {
+    const { post, label } = message;
+    if (!validPost(post) || ![0, 1].includes(label)) throw new Error('无效标记');
+    const [vector] = await vectorsFor([post]);
+    return update({ ...state.labels, [post.id]: { label, vector } });
+  }
+  if (message.action === 'predict') {
+    const posts = message.posts.slice(0, 4).filter(validPost);
+    const pending = state.model ? posts.filter(post => !state.labels[post.id]) : [];
+    const vectors = pending.length ? await vectorsFor(pending) : [];
+    const scores = Object.fromEntries(pending.map(({ id }, i) => [id, score(state.model, vectors[i])]));
+    const result = Object.fromEntries(posts.map(({ id }) => {
+      const sample = state.labels[id];
+      const label = sample?.label;
+      const value = sample && message.includeLabeled && state.model
+        ? score(state.model, sample.vector)
+        : scores[id];
+      return [id, { label, score: value }];
+    }));
+    return { result };
+  }
+  throw new Error('未知操作');
+}
+
+function validPost(post) {
+  return /^\d{1,25}$/.test(post?.id ?? '') &&
+    typeof post.text === 'string' && post.text.length > 0 && post.text.length <= 800;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.target !== 'engine' || sender.id !== chrome.runtime.id || sender.tab) return;
+  handle(message).then(respond, error => respond({ error: error.message }));
+  return true;
+});

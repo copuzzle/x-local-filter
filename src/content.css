@@ -1,0 +1,40 @@
+.xlf-controls [hidden] {
+  display: none !important;
+}
+
+.xlf-controls {
+  align-items: center;
+  border-bottom: 1px solid rgb(127 127 127 / 25%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 14px;
+  font: 12px/1.4 system-ui, sans-serif;
+  color: inherit;
+}
+
+.xlf-controls button {
+  background: transparent;
+  border: 1px solid rgb(127 127 127 / 55%);
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 3px 8px;
+}
+
+.xlf-controls button[aria-pressed="true"] {
+  border-color: #1d9bf0;
+  font-weight: 650;
+}
+
+.xlf-marker {
+  background: rgb(29 155 240 / 14%);
+  border-radius: 4px;
+  font-weight: 600;
+  padding: 3px 6px;
+}
+
+.xlf-score {
+  font-variant-numeric: tabular-nums;
+}

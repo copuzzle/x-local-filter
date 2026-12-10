@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>X 本地内容过滤</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <h1>X 本地内容过滤</h1>
+  <label><input id="predictions" type="checkbox" disabled> 显示模型提示</label>
+  <label><input id="debugScores" type="checkbox" disabled> 显示调试分数</label>
+  <label>命中阈值 <input id="threshold" type="number" min="0" max="100" step="1" required disabled> / 100</label>
+  <p id="settingsError" role="status" hidden></p>
+  <p id="status" role="status">正在读取…</p>
+  <button id="reset" type="button" disabled>清除本地标记和模型</button>
+</body>
+</html>
