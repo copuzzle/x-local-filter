@@ -5,6 +5,7 @@ const debugScores = document.querySelector('#debugScores');
 const threshold = document.querySelector('#threshold');
 const settingsError = document.querySelector('#settingsError');
 const status = document.querySelector('#status');
+const exportButton = document.querySelector('#export');
 const reset = document.querySelector('#reset');
 
 async function request(action) {
@@ -16,11 +17,27 @@ async function request(action) {
 function show({ fewer, keep, ready, minimumPerClass }) {
   status.textContent = '少看 ' + fewer + ' 条 · 保留 ' + keep + ' 条。' +
     (ready ? '分类器已训练。' : '每类达到 ' + minimumPerClass + ' 条后开始训练。');
-  reset.disabled = fewer + keep === 0;
+  exportButton.disabled = reset.disabled = fewer + keep === 0;
 }
 
 function report(error) {
   status.textContent = error.message;
+}
+
+async function exportLabels() {
+  const { localFilter } = await chrome.storage.local.get('localFilter');
+  const records = Object.entries(localFilter?.labels ?? {}).map(([id, sample]) => ({
+    id,
+    label: sample.label === 1 ? '少看这种' : '这条应保留',
+    source: sample.source ?? null,
+  }));
+  const file = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'x-标记记录.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function start() {
@@ -54,6 +71,7 @@ async function start() {
     savedThreshold = threshold.valueAsNumber;
     saveSettings();
   });
+  exportButton.addEventListener('click', () => exportLabels().catch(report));
   reset.addEventListener('click', async () => {
     if (!confirm('清除所有本地标记和已训练的分类器？')) return;
     reset.disabled = true;

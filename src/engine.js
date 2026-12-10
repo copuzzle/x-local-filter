@@ -1,3 +1,4 @@
+import { modelInput } from './model-input.js';
 import { minimumPerClass, score, train } from './classifier.js';
 
 let worker;
@@ -20,9 +21,10 @@ function embed(texts) {
 }
 
 async function vectorsFor(posts) {
-  const missing = posts.filter(post => cache.get(post.id)?.text !== post.text);
+  const inputs = posts.map(post => ({ id: post.id, text: modelInput(post) }));
+  const missing = inputs.filter(({ id, text }) => cache.get(id)?.text !== text);
   if (missing.length) {
-    const vectors = await embed(missing.map(post => post.text));
+    const vectors = await embed(missing.map(({ text }) => text));
     missing.forEach(({ id, text }, index) => {
       cache.delete(id);
       cache.set(id, { text, vector: vectors[index] });
@@ -55,7 +57,9 @@ async function handle(message) {
     const { post, label } = message;
     if (!validPost(post) || ![0, 1].includes(label)) throw new Error('无效标记');
     const [vector] = await vectorsFor([post]);
-    return update({ ...state.labels, [post.id]: { label, vector } });
+    const { author, text, quotes, repostContext } = post;
+    const source = { author, text, quotes, repostContext };
+    return update({ ...state.labels, [post.id]: { label, vector, source } });
   }
   if (message.action === 'predict') {
     const posts = message.posts.slice(0, 4).filter(validPost);
@@ -77,7 +81,11 @@ async function handle(message) {
 
 function validPost(post) {
   return /^\d{1,25}$/.test(post?.id ?? '') &&
-    typeof post.text === 'string' && post.text.length > 0 && post.text.length <= 800;
+    typeof post.author === 'string' && typeof post.text === 'string' &&
+    typeof post.repostContext === 'string' && Array.isArray(post.quotes) &&
+    post.quotes.every(quote => typeof quote?.author === 'string' &&
+      typeof quote.text === 'string' && quote.text.length > 0) &&
+    (post.text.length > 0 || post.quotes.length > 0);
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

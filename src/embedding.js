@@ -9,7 +9,6 @@ env.backends.onnx.wasm.numThreads = 1;
 env.backends.onnx.wasm.proxy = false;
 let encoder;
 
-// Keep X posts short enough for CPU inference and within the E5 context window.
 async function embed(texts) {
   encoder ??= pipeline('feature-extraction', 'multilingual-e5-small', {
     device: 'wasm',
@@ -19,7 +18,7 @@ async function embed(texts) {
     throw error;
   });
   const extract = await encoder;
-  const inputs = texts.map(text => 'query: ' + text.slice(0, 800));
+  const inputs = texts.map(text => 'query: ' + text);
   const output = await extract(inputs, {
     pooling: 'mean',
     normalize: true,

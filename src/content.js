@@ -1,7 +1,7 @@
+import { articleSelector, readPost } from './post.js';
 import { defaultThreshold, validThreshold } from './settings.js';
 
 (() => {
-  const articleSelector = 'article[data-testid="tweet"]';
   const cards = new Map();
   const tracked = new Set();
   const nearViewport = new Set();
@@ -22,16 +22,6 @@ import { defaultThreshold, validThreshold } from './settings.js';
       if (!result || result.error) throw new Error(result?.error || '本地引擎未响应');
       return result;
     });
-  }
-
-  function readPost(article) {
-    const time = article.querySelector('time');
-    const link = time?.closest('a[href]') ??
-      article.querySelector('[data-testid="User-Name"] a[href*="/status/"]');
-    const id = link?.getAttribute('href')?.match(/\/status\/(\d+)(?:[/?#]|$)/)?.[1];
-    const text = [...article.querySelectorAll('[data-testid="tweetText"]')]
-      .map(node => node.textContent.trim()).filter(Boolean).join('\n引用：').slice(0, 800);
-    return id && text ? { id, text } : null;
   }
 
   function button(label, action) {
@@ -121,7 +111,7 @@ import { defaultThreshold, validThreshold } from './settings.js';
   function syncCard(article) {
     const post = readPost(article);
     const old = cards.get(article);
-    if (old && old.post.id === post?.id && old.post.text === post.text && old.bar.isConnected) return;
+    if (old && post && old.bar.isConnected && JSON.stringify(old.post) === JSON.stringify(post)) return;
     if (old) discard(old);
     if (!post) return;
     const card = addCard(article, post);

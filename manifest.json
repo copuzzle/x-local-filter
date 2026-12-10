@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "X 本地内容过滤",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "在 X 网页版标记帖子，并在本地学习和提示你可能想少看的内容。",
   "permissions": ["storage", "offscreen", "unlimitedStorage"],
   "content_security_policy": {
