@@ -37,5 +37,6 @@ npm run build
 | `src/engine.js` | 处理标记和预测，缓存向量并调用分类器 |
 | `src/embedding.js` | 在 Worker 中调用打包的 E5 模型，使用 WASM 在本地编码 |
 | `src/classifier.js` | 训练带 L2 正则的二分类逻辑回归，平衡两类标记的权重 |
+| `AGENTS.md`、`docs/agent-harness.md` | AI 编码代理在本仓库工作的实践规范 |
 
 模型来源为 [Xenova/multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small)。
