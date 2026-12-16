@@ -1,135 +1,158 @@
-# Agent harness 实践规范
+# Agent harness practices
 
-这份文档说明 **agent harness**（运行 AI 编码代理的外壳：Claude Code、Codex CLI、Gemini CLI、
-Orca worker、CI 里的机器人等）在本项目中应遵守的实践。目标只有一个：
-让代理在被允许的环境里**独立完成可验证的工作**，同时不破坏这个扩展的离线、本地、低侵入特性。
+This document describes the practices that **agent harnesses** — the hosts that run AI coding
+agents (Claude Code, Codex CLI, Gemini CLI, Orca workers, CI bots) — should follow in this project.
+There is one goal: let an agent **independently complete verifiable work** within the environment it
+is given, without breaking the extension's offline, local, low-intrusion properties.
 
-`AGENTS.md` 是面向所有代理的入口摘要；本文件给出细节与边界。
+`AGENTS.md` is the entry-level summary for all agents; this file gives the details and boundaries.
 
-## 1. 环境前提
+## 1. Environment assumptions
 
-### 1.1 需要什么
+### 1.1 What you need
 
-| 项 | 要求 | 说明 |
+| Item | Requirement | Notes |
 | --- | --- | --- |
-| Node.js | 22+（当前验证版本 22.23.1） | `build.mjs` 使用 ESM 与 `fs/promises` |
-| npm | 10+ | 只用 `npm ci` / `npm run build` |
-| 浏览器 | Chrome / Edge 116+ | 仅人工验证时需要 |
-| 网络 | 仅首次构建 | 下载固定 revision 的模型，之后全部本地 |
+| Node.js | 22+ (verified on 22.23.1) | `build.mjs` uses ESM and `fs/promises` |
+| npm | 10+ | Only `npm ci` / `npm run build` |
+| Browser | Chrome / Edge 116+ | Needed only for manual verification |
+| Network | First build only | Downloads the pinned model revision; everything after is local |
 
-模型缓存位于 `.model-cache/<revision>/`，构建时复制进 `dist/models/multilingual-e5-small/`。
-`build.mjs` 会校验 `onnxruntime-web` 的 4 个 WASM 文件是否齐全，缺任何一个都直接报错——
-这是有意的失败模式，不要绕过。
+The model cache lives in `.model-cache/<revision>/` and is copied to
+`dist/models/multilingual-e5-small/` at build time. `build.mjs` also checks that the four
+`onnxruntime-web` WASM files exist and that every locale has the same message keys; any failure is
+intentional — do not bypass these checks.
 
-### 1.2 代理的默认能力边界
+### 1.2 Default capability boundary for agents
 
-代理默认**没有**：X 账号登录态、真实的 X 页面、可交互的 Chrome 窗口、对用户浏览器 profile 的写权限。
-因此 harness 必须能让它在「没有这些」的情况下推进任务：
+By default an agent has **no** X login session, no real X page, no interactive Chrome window, and
+no write access to the user's browser profile. The harness must therefore let it make progress
+without those:
 
-- 能读 `README.md`、`src/`、`build.mjs`、`manifest.json` 并据此判断需求。
-- 能运行 `npm run build`、`node --check`，以及任何不依赖浏览器 API 的 Node 测试。
-- 不能声称「已在 X 上验证」。需要真实页面时，输出可执行的验收步骤（见 §4）。
+- It can read `README.md`, `src/`, `build.mjs`, `manifest.json`, and `_locales/` to judge
+  requirements.
+- It can run `npm run build`, `node --check`, and any Node test that does not depend on browser APIs.
+- It must not claim "verified on X". When the real page is needed, output executable acceptance
+  steps instead (see §3.3).
 
-如果 harness 运行在带 GUI 或带 Chrome 远程调试的环境里（例如 Orca computer-use），
-它**额外**获得的能力仅限于用户明确授权的浏览器操作；未授权时仍按默认边界工作。
+If the harness runs with a GUI or remote-debugging Chrome (for example Orca computer-use), its
+extra capability is limited to browser actions the user explicitly authorized; without
+authorization it still works within the default boundary.
 
-## 2. 工作循环
+## 2. Work loop
 
-1. **定位**：先读 `README.md` 的「行为」「代码入口」两节，再读要改的 `src/` 文件。
-   不要根据文件名字猜测职责——入口表是约定。
-2. **计划**：明确写出要改哪些文件、为什么、怎么验证（通常是 `npm run build`）。
-3. **实现**：最小改动。复用现有的 `send()` / `request()` 消息桥、`validPost` 校验、
-   `modelInput` 构造，不要另起协议或并行实现。
-4. **验证**：运行 §3 的命令；失败就修，不要把失败的构建留给用户。
-5. **收尾**：按 §5 的格式汇报。
+1. **Locate**: first read the "Behavior" and "Code entry points" sections of `README.md`, then the
+   `src/` files you will change. Do not guess responsibilities from file names — the entry table
+   is the contract.
+2. **Plan**: state which files will change, why, and how you will verify (usually `npm run build`).
+3. **Implement**: smallest change. Reuse the existing `send()` / `request()` message bridge,
+   `validPost` validation, and `modelInput` construction; do not invent a parallel protocol.
+4. **Verify**: run the commands in §3; fix failures rather than leaving a broken build.
+5. **Wrap up**: report in the format of §5.2.
 
-### 2.1 改动前必须确认的不变量
+### 2.1 Invariants to confirm before editing
 
-- **离线**：新增代码不得引入 `fetch` / XHR / WebSocket / 远程 CDN。`manifest.json` 的 CSP
-  限制 `connect-src 'self'`，但代理应在写代码时就守住这一点，而不是等 CSP 拦截。
-- **局部侵入**：扩展只在帖子上添加 `.xlf-controls` 条。不得修改 X 的 DOM 结构语义、不得隐藏/移动
-  X 自己的内容（时间线入口、推荐模块、正文照常显示）。
-- **数据最小化**：未标记帖子只在内存/缓存中用于推理，不能写入 `chrome.storage.local`。
-  清除记录（reset）必须同时清掉样本、分类器与推理缓存。
-- **阈值与最少样本**：默认阈值 73（0–100 整数，见 `src/settings.js`）；训练要求每类 ≥ 8 条
-  （`minimumPerClass`，见 `src/classifier.js`）。改这些数字等于改产品行为，必须同步 README。
-- **存储契约**：`localFilter`（`{labels, model}`）与 `filterSettings`（`{predictions, debugScores, threshold}`）。
-  改结构要写明旧数据如何兼容（参考 §「行为」里对旧标记的处理）。
-- **模型冻结**：编码器只读。训练只更新 `classifier.js` 里的线性分类头。
+- **Offline**: new code must not add `fetch` / XHR / WebSocket / remote CDNs. The `manifest.json`
+  CSP limits `connect-src 'self'`, but hold this line while writing code rather than waiting for
+  the browser to block it.
+- **Low intrusion**: the extension only adds a `.xlf-controls` bar next to posts. It must not
+  alter the semantics of X's DOM or hide/move X's own content (timeline entries, recommendation
+  modules, and post text stay visible).
+- **Data minimization**: unlabeled posts stay in memory/cache for inference and must not be written
+  to `chrome.storage.local`. Reset must clear samples, classifier, and the inference cache.
+- **Threshold and minimum samples**: default threshold is 73 (integer 0–100, in `src/settings.js`);
+  training needs ≥ 8 samples per class (`minimumPerClass` in `src/classifier.js`). Changing these
+  numbers changes product behavior and requires a README update.
+- **Storage contract**: `localFilter` (`{labels, model}`) and `filterSettings`
+  (`{predictions, debugScores, threshold}`). Changing the shape requires explaining how old data
+  stays compatible (see the legacy-label handling in the README "Behavior" section).
+- **Frozen model**: the encoder is read-only. Training only updates the linear head in
+  `classifier.js`. The `引用：` literal in `src/model-input.js` is part of the input format and is
+  not localized.
 
-### 2.2 禁止事项
+### 2.2 Prohibited
 
-- 不要把 `dist/`、`.model-cache/`、`node_modules/` 或任何几百 MB 的模型/种子文件提交进仓库。
-- 不要为通过检查而修改 `build.mjs` 的断言（如 WASM 文件数量校验）、删除错误处理或吞掉异常。
-- 不要提交 `.DS_Store`、编辑器临时文件、本地导出的标记 JSON。
-- 不要把 E5（`main`）与 mDeBERTa 实验分支混在一起：不同的模型、维度（384 vs 768）、构建目录
-  （`dist` vs `dist-mdeberta`）和存储键，不能共享数据。
-- 不要在仓库里放置真实 X 用户数据；`data/` 只用于用户自己导出的本地样本，提交前确认可公开。
+- Do not commit `dist/`, `.model-cache/`, `node_modules/`, or any hundred-MB model/seed files.
+- Do not weaken `build.mjs` assertions (e.g. WASM file count or locale key parity), delete error
+  handling, or swallow exceptions just to pass checks.
+- Do not commit `.DS_Store`, editor temp files, or locally exported label JSON.
+- Do not mix E5 (`main`) with experimental mDeBERTa branches: different models, dimensions (384
+  vs 768), build directories (`dist` vs `dist-mdeberta`), and storage keys; their data must not mix.
+- Do not put real X user data in the repository; `data/` is only for a user's own exported samples
+  and must be confirmed public before committing.
 
-## 3. 验证规范
+## 3. Verification standards
 
-### 3.1 代理必须运行的
+### 3.1 What an agent must run
 
 ```sh
-npm ci                 # 首次或 lockfile 变化时
-npm run build          # 正式校验；必须 0 退出
-node --check src/*.js  # 纯语法兜底
+npm ci                 # first time or when the lockfile changed
+npm run build          # the formal check; must exit 0
+node --check src/*.js  # syntax backstop
 ```
 
-构建产物检查（可选但推荐）：
+Optional but recommended output checks:
 
 ```sh
 test -f dist/manifest.json
 ls dist/models/multilingual-e5-small/onnx/model_quantized.onnx
-ls dist/ort/ | wc -l   # 应为 4
+ls dist/ort/ | wc -l      # should be 4
+ls dist/_locales/          # should list every source locale
 ```
 
-### 3.2 可单元测试的部分
+### 3.2 Parts that can be unit tested
 
-`src/classifier.js`、`src/model-input.js`、`src/settings.js` 是纯 ESM，无浏览器依赖，可直接导入：
+`src/classifier.js`, `src/model-input.js`, and `src/settings.js` are pure ESM with no browser
+dependency and can be imported directly:
 
 ```sh
 node -e "import('./src/model-input.js').then(m => console.log(m.modelInput({author:'A',text:'hi',quotes:[]})))"
 ```
 
-新增测试时：ESM、`node --test`、放在 `test/` 或用 `*.test.js` 命名，不引入新依赖。
-目前仓库没有测试脚本，这意味着**构建通过是唯一被强制的自动校验**，代理新增测试是受鼓励的，
-但不强制要求每个改动都补测试。
+When adding tests: ESM, `node --test`, placed under `test/` or named `*.test.js`, with no new
+dependencies. There is no test script yet, so **a passing build is the only enforced automated
+check**. New tests are encouraged, not required for every change.
 
-### 3.3 哪些验证代理不能做
+### 3.3 Verification agents cannot do
 
-以下事项必须交给用户在真实 Chrome 里确认，代理只能提供步骤，不得声称已通过：
+The following must be confirmed by the user in real Chrome; the agent can only provide steps and
+must not claim they passed:
 
-- 在 `https://x.com/` 上按钮是否出现、位置是否正常。
-- 动态加载 / 虚拟滚动下卡片是否重复或残留。
-- offscreen 文档 + Worker 里 ONNX Runtime 是否成功加载（依赖真实 Chrome 扩展环境）。
-- 推理耗时、内存占用、对 X 页面流畅度的影响。
-- 弹窗导出 JSON / 清除记录后的实际存储状态。
+- Whether the buttons appear on `https://x.com/` and sit in the right place.
+- Whether cards duplicate or linger under dynamic loading / virtual scrolling.
+- Whether ONNX Runtime loads inside the offscreen document + Worker (needs a real Chrome extension
+  environment).
+- Inference latency, memory use, and impact on X page smoothness.
+- Actual storage state after popup export / reset.
 
-验收步骤模板：
+Acceptance-step template:
 
 1. `npm run build`
-2. 打开 `chrome://extensions`（或 `edge://extensions`），开启开发者模式，加载 `dist/` 目录。
-3. 刷新 X 页面，检查……
+2. Open `chrome://extensions` (or `edge://extensions`), enable Developer mode, load the `dist/`
+   directory.
+3. Refresh the X page and check …
 
-## 4. 多代理与并行协作
+## 4. Multi-agent and parallel collaboration
 
-当多个代理 / worker 同时工作（例如 Orca worktree 或并行子任务）时：
+When several agents/workers run at once (for example Orca worktrees or parallel subtasks):
 
-- **一个工作树一个任务**：使用独立 worktree/分支，不要把多个任务混在同一工作区。
-- **集成者负责收尾**：由集成者（主代理）审阅最终 diff、统一跑 `npm run build`、写提交信息。
-  子代理的结果必须先经集成者检查才能进入 `main`。
-- **冲突点**：`README.md`、`manifest.json`、`package.json` 是最容易冲突的文件。约定由集成者合并，
-  子代理不要在多个分支里同时改它们。
-- **交接信息**：子代理返回「改了哪些文件、跑了哪些命令、还剩什么没验证」，不要只返回 diff。
-- **不要用脚本批量改写正在被另一代理编辑的文件**。
+- **One worktree, one task**: use a separate worktree/branch; don't mix tasks in one workspace.
+- **The integrator finishes up**: the integrator (main agent) reviews the final diff, runs
+  `npm run build` once, and writes the commit message. Subagent results enter `main` only after
+  integrator review.
+- **Conflict points**: `README.md`, `README.zh-CN.md`, `manifest.json`, `package.json`, and
+  `_locales/*/messages.json` are the most conflict-prone files. Let the integrator merge them;
+  subagents should not edit them in parallel on different branches.
+- **Hand-off info**: a subagent returns "which files changed, which commands ran, what remains
+  unverified" — not just a diff.
+- **Don't batch-rewrite files another agent is editing.**
 
-## 5. 提交与汇报规范
+## 5. Commit and report standards
 
-### 5.1 提交信息
+### 5.1 Commit messages
 
-沿用仓库已有风格：第一行英文祈使句（≤ 72 字符），空一行后用 `- ` 列出 1–3 条要点，
-写清**行为变化与原因**，不要列文件清单。
+Follow the repository style: an English imperative first line (≤ 72 chars), a blank line, then 1–3
+`- ` bullets that explain **behavior change and why**, not a file list.
 
 ```
 Keep legacy label vectors trainable after input format change
@@ -138,23 +161,25 @@ Keep legacy label vectors trainable after input format change
 - Backfill source text when an old post is relabeled.
 ```
 
-### 5.2 代理回复格式
+### 5.2 Agent reply format
 
-任务结束时，最终回复包含：
+The final reply should include:
 
-- **改动**：文件清单与一句话说明。
-- **验证**：实际运行的命令与结果（通过/失败）；没运行的不要写成已运行。
-- **未验证 / 需人工**：明确列出，附可执行步骤。
-- **风险**：任何可能影响现有用户数据（存储结构、阈值、样本兼容）的点。
+- **Changes**: file list with a one-line note each.
+- **Verification**: commands actually run and their results (pass/fail); never report an unrun
+  command as run.
+- **Unverified / needs a human**: list explicitly with executable steps.
+- **Risks**: anything that may affect existing user data (storage shape, threshold, sample
+  compatibility).
 
-## 6. 常见任务的做法
+## 6. How to handle common tasks
 
-| 任务 | 做法 |
+| Task | Approach |
 | --- | --- |
-| 调整命中阈值 | 改 `src/settings.js` 的 `defaultThreshold`（并同步 README 的默认值）；区间 0–100 的校验不要动 |
-| 改模型输入文本 | 只改 `src/model-input.js`；保留 800 字符上限与引文预留；README 同步 |
-| 改分类器 | `src/classifier.js`；保持「每类 ≥ 8」与类别平衡；用 `node --test` 验证 `train`/`score` |
-| 改 UI 文案 | `src/content.js` / `src/popup.js` / `src/*.html`；中文；不要改 X 自身元素 |
-| 改存储结构 | 要写迁移/兼容逻辑，并在 README「行为」中说明旧数据怎么处理 |
-| 升级依赖 | 单独提交，只动 `package.json` 与 `package-lock.json`，并重跑 `npm run build` |
-| 引入新模型分支 | 新建独立分支与独立构建目录、存储键；不合入 `main` |
+| Change the hit threshold | Change `defaultThreshold` in `src/settings.js` and update the default in both READMEs; keep the 0–100 validation |
+| Change model input text | Only `src/model-input.js`; keep the 800-char limit and quote reservation; update the READMEs |
+| Change the classifier | `src/classifier.js`; keep "≥ 8 per class" and class balancing; verify `train`/`score` with `node --test` |
+| Change UI text | Edit `_locales/*/messages.json` (every locale); use `t('key')` or `__MSG_key__`; never touch X's own elements |
+| Change storage shape | Write migration/compatibility logic and describe legacy data handling in both READMEs |
+| Upgrade dependencies | Separate commit touching only `package.json` and `package-lock.json`; rerun `npm run build` |
+| Add a model branch | New branch with its own build directory and storage keys; do not merge into `main` |

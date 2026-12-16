@@ -1,42 +1,80 @@
-# X 本地内容过滤
+# X Local Filter
 
-这是仅支持 `https://x.com/` 的 Chromium 扩展原型。首次构建下载固定版本的 multilingual E5-small INT8 模型，构建后的扩展离线运行。模型加载不需要 X API、密钥或本地服务。
+English | [中文](README.zh-CN.md)
 
-## 安装
+A Chromium extension prototype that works only on `https://x.com/`. The first build downloads a
+pinned multilingual E5-small INT8 model; the built extension then runs offline. Loading the model
+needs no X API, keys, or local server.
 
-1. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式。
-2. 选择「加载已解压的扩展程序」，选择此项目的 `dist` 目录。
-3. 打开或刷新 X 网页。帖子下方有「少看这种」和「这条应保留」。点击扩展图标可看标记数量、切换模型提示或调试分数、修改命中阈值，也可以导出或清除本地标记记录。
+## Install
 
-如果需要重新构建，在本目录执行：
+1. Open `chrome://extensions` or `edge://extensions` and turn on Developer mode.
+2. Choose "Load unpacked" and select this project's `dist` directory.
+3. Open or refresh X. Each post gets "See less" and "Keep this" buttons. Click the extension icon to
+   see the label counts, toggle model hints or debug scores, change the hit threshold, and export or
+   clear local label records.
+
+To rebuild, run in this directory:
 
 ```sh
 npm ci
 npm run build
 ```
 
-构建需要 Node.js、npm 和 curl。第一次构建需要联网下载依赖和模型。更新代码后，重新构建，在扩展管理页点「重新加载」，再刷新 X。
+Building needs Node.js, npm, and `curl`. The first build needs network access to download the
+dependencies and the model (a pinned multilingual-e5-small INT8 checkpoint, about 131 MB: `config.json`,
+`tokenizer.json`, `tokenizer_config.json`, and `onnx/model_quantized.onnx`). It is cached in
+`.model-cache/<revision>/` and not committed; later builds are offline. See
+[docs/model.md](docs/model.md) for the file list, download URLs, and offline pre-seeding steps.
+After updating code, rebuild, click "Reload" on the extensions page, and refresh X.
 
-## 行为
+## Behavior
 
-- 扩展只在帖子旁添加标记和按钮。X 的时间线入口、推荐模块和帖子正文照常显示。
-- 「少看这种」和「这条应保留」都会在帖子旁显示你的标记，重复标记同一帖子会覆盖原标记。两类各积累 8 条后，高分的未标记帖子会显示「模型提示：可能想少看」。你可以直接阅读原文，再标记它来确认或纠正。弹窗里的命中阈值默认为 73 分，可设为 0 到 100 的整数，达到阈值即命中。修改立即应用于已有分数，设置保存在当前浏览器。
-- 「显示调试分数」默认关闭。打开后，尚未完成判断的帖子显示「待判断」，已完成的帖子显示分数和命中状态，包括低于当前阈值的结果。手动标记的帖子也可查看分数，并注明「训练样本」。判断失败时会显示错误，重新打开调试开关可重试。即使关闭普通模型提示，调试模式仍可查看判断结果。
-- X 先渲染正文。扩展在后续空闲时段给视口附近的帖子添加标记按钮。已有分类器时，再异步对未判断的帖子生成提示。切到后台标签页时暂停提交自动判断。图片、视频和链接目标页不参与判断。
-- 标记时保存帖子 ID、标签、384 维向量，以及页面当前可读取的显示名、正文、引文和转发提示。未标记帖子只在本机内存里用于推理。弹窗可以将标记原文和标签导出为 JSON。清除记录会删除样本、分类器和推理缓存。
-- 模型输入使用「发帖人：正文」。原生转发使用原帖作者和原帖正文，转发提示单独保存。引用帖另外加入「引用：被引用作者：引文」。模型输入限制为 800 字符，并给引文预留空间。保存的正文不受这个模型输入限制。还没展开的长帖只保存当前页面提供的部分。
-- 旧标记只有标签和向量，继续参与训练。重新标记旧帖后，会补存原文和作者，并用新版输入重算该条向量。导出里尚未补录的旧帖原文为 `null`。
+- The extension only adds labels and buttons next to posts. X's timeline entries, recommendation
+  modules, and post text are shown as usual.
+- "See less" and "Keep this" both show your label next to the post; labeling the same post again
+  replaces the old label. Once each class has 8 labels, high-scoring unlabeled posts show
+  "Model hint: you may want to see less of this". You can read the original post and then label it
+  to confirm or correct. The hit threshold in the popup defaults to 73 and accepts integers 0 to
+  100; a post is a hit when its score reaches the threshold. Changes apply immediately to existing
+  scores, and settings are saved in the current browser.
+- "Show debug scores" is off by default. When on, posts not yet scored show "Pending", and scored
+  posts show the score and hit state, including results below the current threshold. Manually
+  labeled posts also show a score, marked "training sample". A failed scoring shows an error; toggle
+  debug scores off and on again to retry. Debug mode shows results even when normal model hints are
+  off.
+- X renders the post text first. The extension adds label buttons to posts near the viewport during
+  later idle time. When a classifier exists, it then asynchronously generates hints for unscored
+  posts. Auto-scoring pauses while the tab is in the background. Images, videos, and link target
+  pages are not scored.
+- Labeling saves the post ID, label, a 384-dimensional vector, and the display name, text, quotes,
+  and repost context that the page makes available. Unlabeled posts are used for inference only in
+  local memory. The popup can export labeled text and labels as JSON. Clearing records deletes the
+  samples, classifier, and inference cache.
+- Model input uses "author: text". A native repost uses the original author and text; repost context
+  is saved separately. A quoted post also adds "quote: quoted author: quoted text". Model input is
+  limited to 800 characters, with room reserved for the quote. Saved text is not subject to this
+  model-input limit. Long posts that are not expanded yet only save the part the page provides.
+- Old labels only have a label and vector, and still train. After relabeling an old post, its text
+  and author are saved and its vector is recomputed from the new input. Exported old posts without
+  source text yet have `null`.
 
-## 代码入口
+## Code entry points
 
-| 文件 | 职责 |
+| File | Responsibility |
 | --- | --- |
-| `src/content.js` | 识别动态加载的帖子，显示反馈按钮、个人标记和模型提示 |
-| `src/background.js` | 串行处理请求，连接推理文档并读写浏览器本地存储 |
-| `src/post.js`、`src/model-input.js` | 提取帖子、作者和引文，并构造 E5 输入 |
-| `src/engine.js` | 处理标记和预测，缓存向量并调用分类器 |
-| `src/embedding.js` | 在 Worker 中调用打包的 E5 模型，使用 WASM 在本地编码 |
-| `src/classifier.js` | 训练带 L2 正则的二分类逻辑回归，平衡两类标记的权重 |
-| `AGENTS.md`、`docs/agent-harness.md` | AI 编码代理在本仓库工作的实践规范 |
+| `src/content.js` | Detect dynamically loaded posts and show feedback buttons, personal labels, and model hints |
+| `src/background.js` | Serialize requests, connect the inference document, and read/write browser local storage |
+| `src/post.js`, `src/model-input.js` | Extract the post, author, and quote, and build the E5 input |
+| `src/engine.js` | Handle labels and predictions, cache vectors, and call the classifier |
+| `src/embedding.js` | Call the bundled E5 model in a Worker and encode locally with WASM |
+| `src/classifier.js` | Train an L2-regularized binary logistic regression, balancing the two label weights |
+| `src/i18n.js`, `_locales/` | Extension UI translations via Chrome's native i18n |
+| `AGENTS.md`, `docs/agent-harness.md` | Practices for AI coding agents working in this repository |
+| `docs/model.md` | Model file list, download URLs, cache location, offline setup |
 
-模型来源为 [Xenova/multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small)。
+The model comes from [Xenova/multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The project is MIT licensed (see [LICENSE](LICENSE)).
