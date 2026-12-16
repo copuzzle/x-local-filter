@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="zh-CN">
+<html>
 <head>
   <meta charset="utf-8">
-  <title>X 本地内容过滤</title>
+  <title>__MSG_popupTitle__</title>
   <link rel="stylesheet" href="popup.css">
   <script type="module" src="popup.js"></script>
 </head>
 <body>
-  <h1>X 本地内容过滤</h1>
-  <label><input id="predictions" type="checkbox" disabled> 显示模型提示</label>
-  <label><input id="debugScores" type="checkbox" disabled> 显示调试分数</label>
-  <label>命中阈值 <input id="threshold" type="number" min="0" max="100" step="1" required disabled> / 100</label>
+  <h1>__MSG_popupTitle__</h1>
+  <label><input id="predictions" type="checkbox" disabled> __MSG_popupPredictions__</label>
+  <label><input id="debugScores" type="checkbox" disabled> __MSG_popupDebugScores__</label>
+  <label>__MSG_popupThreshold__ <input id="threshold" type="number" min="0" max="100" step="1" required disabled> __MSG_popupThresholdUnit__</label>
   <p id="settingsError" role="status" hidden></p>
-  <p id="status" role="status">正在读取…</p>
-  <button id="export" type="button" disabled>导出标记记录</button>
-  <button id="reset" type="button" disabled>清除本地标记和模型</button>
+  <p id="status" role="status">__MSG_popupLoading__</p>
+  <button id="export" type="button" disabled>__MSG_popupExport__</button>
+  <button id="reset" type="button" disabled>__MSG_popupReset__</button>
 </body>
 </html>

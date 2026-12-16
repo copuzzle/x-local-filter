@@ -1,5 +1,7 @@
+import { t } from './i18n.js';
 import { defaultThreshold, validThreshold } from './settings.js';
 
+document.documentElement.lang = chrome.i18n.getUILanguage();
 const predictions = document.querySelector('#predictions');
 const debugScores = document.querySelector('#debugScores');
 const threshold = document.querySelector('#threshold');
@@ -10,13 +12,13 @@ const reset = document.querySelector('#reset');
 
 async function request(action) {
   const response = await chrome.runtime.sendMessage({ target: 'background', action });
-  if (!response || response.error) throw new Error(response?.error || '本地引擎未响应');
+  if (!response || response.error) throw new Error(response?.error || t('errorEngineNoResponse'));
   return response;
 }
 
 function show({ fewer, keep, ready, minimumPerClass }) {
-  status.textContent = '少看 ' + fewer + ' 条 · 保留 ' + keep + ' 条。' +
-    (ready ? '分类器已训练。' : '每类达到 ' + minimumPerClass + ' 条后开始训练。');
+  status.textContent = t('popupStatus', fewer, keep) +
+    (ready ? t('popupStatusReady') : t('popupStatusNotReady', minimumPerClass));
   exportButton.disabled = reset.disabled = fewer + keep === 0;
 }
 
@@ -28,14 +30,14 @@ async function exportLabels() {
   const { localFilter } = await chrome.storage.local.get('localFilter');
   const records = Object.entries(localFilter?.labels ?? {}).map(([id, sample]) => ({
     id,
-    label: sample.label === 1 ? '少看这种' : '这条应保留',
+    label: sample.label === 1 ? t('exportLabelLess') : t('exportLabelKeep'),
     source: sample.source ?? null,
   }));
   const file = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'x-标记记录.json';
+  link.download = t('popupExportFileName');
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -64,7 +66,7 @@ async function start() {
   threshold.addEventListener('change', () => {
     if (!validThreshold(threshold.valueAsNumber)) {
       threshold.value = savedThreshold;
-      settingsError.textContent = '请输入 0 到 100 的整数。';
+      settingsError.textContent = t('popupThresholdError');
       settingsError.hidden = false;
       return;
     }
@@ -73,7 +75,7 @@ async function start() {
   });
   exportButton.addEventListener('click', () => exportLabels().catch(report));
   reset.addEventListener('click', async () => {
-    if (!confirm('清除所有本地标记和已训练的分类器？')) return;
+    if (!confirm(t('popupResetConfirm'))) return;
     reset.disabled = true;
     try {
       show(await request('reset'));

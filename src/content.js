@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { articleSelector, readPost } from './post.js';
 import { defaultThreshold, validThreshold } from './settings.js';
 
@@ -19,7 +20,7 @@ import { defaultThreshold, validThreshold } from './settings.js';
 
   function send(action, fields = {}) {
     return chrome.runtime.sendMessage({ target: 'background', action, ...fields }).then(result => {
-      if (!result || result.error) throw new Error(result?.error || '本地引擎未响应');
+      if (!result || result.error) throw new Error(result?.error || t('errorEngineNoResponse'));
       return result;
     });
   }
@@ -44,18 +45,19 @@ import { defaultThreshold, validThreshold } from './settings.js';
   function render(card) {
     const { label, score } = card.result ?? {};
     const suggested = Number.isFinite(score) && score >= threshold / 100;
-    const notice = label === 1 ? '已标记：少看这种' :
-      label === 0 ? '已标记：应保留' :
-      showPredictions && suggested ? '模型提示：可能想少看' : '';
+    const notice = label === 1 ? t('noticeMarkedLess') :
+      label === 0 ? t('noticeMarkedKeep') :
+      showPredictions && suggested ? t('noticePrediction') : '';
     let diagnostic = '';
     if (showScores) {
       if (Number.isFinite(score)) {
-        const outcome = label !== undefined ? ' · 训练样本' : suggested ? ' · 命中' : ' · 未命中';
-        diagnostic = '模型分数 ' + (score * 100).toFixed(2) + outcome;
+        const outcome = label !== undefined ? t('debugOutcomeSample') :
+          suggested ? t('debugOutcomeHit') : t('debugOutcomeMiss');
+        diagnostic = t('debugScore', (score * 100).toFixed(2), outcome);
       } else if (card.predictionFailed) {
-        diagnostic = '判断失败';
+        diagnostic = t('debugFailed');
       } else {
-        diagnostic = modelReady ? '待判断' : '分类器未训练';
+        diagnostic = modelReady ? t('debugPending') : t('debugNotTrained');
       }
     }
     card.diagnostic.hidden = !diagnostic;
@@ -74,7 +76,7 @@ import { defaultThreshold, validThreshold } from './settings.js';
     const card = { article, post, bar, checked: -1, result };
     const label = async value => {
       card.less.disabled = card.keep.disabled = true;
-      card.feedback.textContent = '正在保存…';
+      card.feedback.textContent = t('feedbackSaving');
       try {
         await send('label', { post, label: value });
         card.result = { label: value };
@@ -94,8 +96,8 @@ import { defaultThreshold, validThreshold } from './settings.js';
     card.diagnostic.className = 'xlf-score';
     card.feedback = document.createElement('span');
     card.feedback.setAttribute('role', 'status');
-    card.less = button('少看这种', () => label(1));
-    card.keep = button('这条应保留', () => label(0));
+    card.less = button(t('buttonLess'), () => label(1));
+    card.keep = button(t('buttonKeep'), () => label(0));
     bar.append(card.notice, card.diagnostic, card.less, card.keep, card.feedback);
     article.after(bar);
     render(card);

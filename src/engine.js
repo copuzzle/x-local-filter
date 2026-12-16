@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { modelInput } from './model-input.js';
 import { minimumPerClass, score, train } from './classifier.js';
 
@@ -14,7 +15,7 @@ function embed(texts) {
     worker.onerror = event => {
       worker.terminate();
       worker = undefined;
-      reject(new Error(event.message || '无法启动本地推理'));
+      reject(new Error(event.message || t('errorEngineStart')));
     };
     worker.postMessage(texts);
   });
@@ -55,7 +56,7 @@ async function handle(message) {
   }
   if (message.action === 'label') {
     const { post, label } = message;
-    if (!validPost(post) || ![0, 1].includes(label)) throw new Error('无效标记');
+    if (!validPost(post) || ![0, 1].includes(label)) throw new Error(t('errorInvalidLabel'));
     const [vector] = await vectorsFor([post]);
     const { author, text, quotes, repostContext } = post;
     const source = { author, text, quotes, repostContext };
@@ -76,7 +77,7 @@ async function handle(message) {
     }));
     return { result };
   }
-  throw new Error('未知操作');
+  throw new Error(t('errorUnknownAction'));
 }
 
 function validPost(post) {

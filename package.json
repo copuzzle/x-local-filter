@@ -1,6 +1,12 @@
 {
   "name": "x-local-filter",
   "version": "1.0.0",
+  "description": "Mark posts on X and locally learn which content you may want to see less of.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/copuzzle/x-local-filter.git"
+  },
   "scripts": {
     "build": "node build.mjs"
   },

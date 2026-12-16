@@ -29,7 +29,7 @@ async function handle(message) {
     target: 'engine',
     state: localFilter,
   });
-  if (!response || response.error) throw new Error(response?.error || '本地引擎未响应');
+  if (!response || response.error) throw new Error(response?.error || chrome.i18n.getMessage('errorEngineNoResponse'));
   if (response.nextState) await chrome.storage.local.set({ localFilter: response.nextState });
   return response.result;
 }

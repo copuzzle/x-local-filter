@@ -6,6 +6,7 @@ function withAuthor(author, text) {
 
 export function modelInput({ author, text, quotes }) {
   const primary = text ? withAuthor(author, text) : author.slice(0, 100);
+  // Fixed literal, not localized: model inputs must stay identical to existing vectors.
   const quoted = quotes.map(quote => '引用：' + withAuthor(quote.author, quote.text)).join('\n');
   if (!quoted) return primary.slice(0, maxInputLength);
   if (!primary) return quoted.slice(0, maxInputLength);

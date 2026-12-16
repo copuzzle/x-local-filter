@@ -1,0 +1,115 @@
+{
+  "extName": {
+    "message": "X Local Filter",
+    "description": "Extension name shown in the browser."
+  },
+  "extDescription": {
+    "message": "Mark posts on X and locally learn which content you may want to see less of.",
+    "description": "Short extension description shown on the extensions page."
+  },
+  "popupTitle": {
+    "message": "X Local Filter"
+  },
+  "popupPredictions": {
+    "message": "Show model hints"
+  },
+  "popupDebugScores": {
+    "message": "Show debug scores"
+  },
+  "popupThreshold": {
+    "message": "Hit threshold"
+  },
+  "popupThresholdUnit": {
+    "message": "/ 100"
+  },
+  "popupLoading": {
+    "message": "Loading…"
+  },
+  "popupExport": {
+    "message": "Export labels"
+  },
+  "popupReset": {
+    "message": "Clear local labels and model"
+  },
+  "popupStatus": {
+    "message": "$1 less · $2 kept.",
+    "description": "Counts of marked posts."
+  },
+  "popupStatusReady": {
+    "message": "Classifier is ready.",
+    "description": "Shown when the classifier is ready."
+  },
+  "popupStatusNotReady": {
+    "message": "Training starts after $1 samples of each kind.",
+    "description": "Shown while each class still needs more samples."
+  },
+  "popupThresholdError": {
+    "message": "Enter an integer from 0 to 100."
+  },
+  "popupResetConfirm": {
+    "message": "Clear all local labels and the trained classifier?"
+  },
+  "popupExportFileName": {
+    "message": "x-labels.json"
+  },
+  "exportLabelLess": {
+    "message": "See less of this",
+    "description": "Label text for posts the user wants to see less of."
+  },
+  "exportLabelKeep": {
+    "message": "Keep this",
+    "description": "Label text for posts the user wants to keep."
+  },
+  "buttonLess": {
+    "message": "See less"
+  },
+  "buttonKeep": {
+    "message": "Keep this"
+  },
+  "noticeMarkedLess": {
+    "message": "Marked: see less"
+  },
+  "noticeMarkedKeep": {
+    "message": "Marked: keep"
+  },
+  "noticePrediction": {
+    "message": "Model hint: you may want to see less of this"
+  },
+  "debugOutcomeSample": {
+    "message": " · training sample"
+  },
+  "debugOutcomeHit": {
+    "message": " · hit"
+  },
+  "debugOutcomeMiss": {
+    "message": " · miss"
+  },
+  "debugScore": {
+    "message": "Score $1$2",
+    "description": "Score line in debug mode. $1 is the score, $2 is the outcome suffix."
+  },
+  "debugFailed": {
+    "message": "Scoring failed"
+  },
+  "debugPending": {
+    "message": "Pending"
+  },
+  "debugNotTrained": {
+    "message": "Classifier not trained"
+  },
+  "feedbackSaving": {
+    "message": "Saving…"
+  },
+  "errorEngineNoResponse": {
+    "message": "Local engine did not respond"
+  },
+  "errorEngineStart": {
+    "message": "Unable to start local inference"
+  },
+  "errorInvalidLabel": {
+    "message": "Invalid label"
+  },
+  "errorUnknownAction": {
+    "message": "Unknown action"
+  }
+}
